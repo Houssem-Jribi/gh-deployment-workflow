@@ -1,0 +1,66 @@
+name: Deploy to GitHub Pages
+
+# --------------------------------------------------------------------------
+# TRIGGER : se déclenche uniquement sur un push vers main qui modifie
+# index.html. C'est l'exigence centrale du projet.
+# --------------------------------------------------------------------------
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'index.html'
+
+  # Permet aussi de déclencher manuellement depuis l'onglet Actions de GitHub
+  # (pratique pour tester sans avoir à modifier index.html)
+  workflow_dispatch:
+
+# --------------------------------------------------------------------------
+# PERMISSIONS : nécessaires pour que le workflow soit autorisé à publier
+# sur GitHub Pages via le mécanisme officiel (OIDC).
+# --------------------------------------------------------------------------
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# --------------------------------------------------------------------------
+# CONCURRENCY : évite que deux déploiements se chevauchent si plusieurs
+# push arrivent rapidement.
+# --------------------------------------------------------------------------
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  # ------------------------------------------------------------------------
+  # JOB 1 : build — prépare les fichiers à publier
+  # ------------------------------------------------------------------------
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      - name: Configurer GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Uploader le site comme artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          # On publie la racine du repo (où se trouve index.html)
+          path: '.'
+
+  # ------------------------------------------------------------------------
+  # JOB 2 : deploy — publie l'artifact préparé par le job "build"
+  # ------------------------------------------------------------------------
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Déployer sur GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
